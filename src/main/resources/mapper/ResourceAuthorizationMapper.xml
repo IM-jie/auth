@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.auth.permission.mapper.ResourceAuthorizationMapper">
+    
+    <resultMap id="BaseResultMap" type="com.auth.permission.entity.ResourceAuthorization">
+        <id column="id" property="id"/>
+        <result column="resource_id" property="resourceId"/>
+        <result column="subject_type" property="subjectType"/>
+        <result column="subject_id" property="subjectId"/>
+        <result column="permission_type" property="permissionType"/>
+        <result column="action" property="action"/>
+        <result column="effective_time" property="effectiveTime"/>
+        <result column="expire_time" property="expireTime"/>
+        <result column="creator_id" property="creatorId"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+    
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_resource_authorization 
+        (resource_id, subject_type, subject_id, permission_type, action, 
+         effective_time, expire_time, creator_id)
+        VALUES 
+        (#{resourceId}, #{subjectType}, #{subjectId}, #{permissionType}, #{action},
+         #{effectiveTime}, #{expireTime}, #{creatorId})
+    </insert>
+    
+    <delete id="deleteById">
+        DELETE FROM sys_resource_authorization WHERE id = #{id}
+    </delete>
+    
+    <delete id="deleteByResourceId">
+        DELETE FROM sys_resource_authorization WHERE resource_id = #{resourceId}
+    </delete>
+    
+    <select id="selectByResourceAndSubject" resultMap="BaseResultMap">
+        SELECT * FROM sys_resource_authorization
+        WHERE resource_id = #{resourceId}
+        AND subject_type = #{subjectType}
+        AND subject_id = #{subjectId}
+        AND action = #{action}
+        AND (effective_time IS NULL OR effective_time &lt;= NOW())
+        AND (expire_time IS NULL OR expire_time &gt;= NOW())
+    </select>
+    
+    <select id="selectEffectiveByResourceAndAction" resultMap="BaseResultMap">
+        SELECT * FROM sys_resource_authorization
+        WHERE resource_id = #{resourceId}
+        AND action = #{action}
+        AND (effective_time IS NULL OR effective_time &lt;= NOW())
+        AND (expire_time IS NULL OR expire_time &gt;= NOW())
+    </select>
+    
+    <select id="selectByUserAndResource" resultMap="BaseResultMap">
+        SELECT * FROM sys_resource_authorization
+        WHERE resource_id = #{resourceId}
+        AND action = #{action}
+        AND (
+            (subject_type = 'USER' AND subject_id = #{userId})
+            OR (subject_type = 'ORG' AND subject_id IN
+                <foreach collection="orgIds" item="orgId" open="(" separator="," close=")">
+                    #{orgId}
+                </foreach>
+            )
+            OR (subject_type = 'GROUP' AND subject_id IN
+                <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
+                    #{groupId}
+                </foreach>
+            )
+        )
+        AND (effective_time IS NULL OR effective_time &lt;= NOW())
+        AND (expire_time IS NULL OR expire_time &gt;= NOW())
+        ORDER BY permission_type DESC
+    </select>
+    
+    <select id="selectAuthorizedResourceKeys" resultType="java.lang.String">
+        SELECT DISTINCT r.resource_key
+        FROM sys_resource r
+        INNER JOIN sys_resource_authorization ra ON r.id = ra.resource_id
+        WHERE r.resource_type = #{resourceType}
+        AND r.status = 1
+        AND ra.action = #{action}
+        AND ra.permission_type = 'ALLOW'
+        AND (
+            (ra.subject_type = 'USER' AND ra.subject_id = #{userId})
+            OR (ra.subject_type = 'ORG' AND ra.subject_id IN
+                <foreach collection="orgIds" item="orgId" open="(" separator="," close=")">
+                    #{orgId}
+                </foreach>
+            )
+            OR (ra.subject_type = 'GROUP' AND ra.subject_id IN
+                <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
+                    #{groupId}
+                </foreach>
+            )
+        )
+        AND (ra.effective_time IS NULL OR ra.effective_time &lt;= NOW())
+        AND (ra.expire_time IS NULL OR ra.expire_time &gt;= NOW())
+        AND r.resource_key NOT IN (
+            SELECT DISTINCT r2.resource_key
+            FROM sys_resource r2
+            INNER JOIN sys_resource_authorization ra2 ON r2.id = ra2.resource_id
+            WHERE r2.resource_type = #{resourceType}
+            AND r2.status = 1
+            AND ra2.action = #{action}
+            AND ra2.permission_type = 'DENY'
+            AND (
+                (ra2.subject_type = 'USER' AND ra2.subject_id = #{userId})
+                OR (ra2.subject_type = 'ORG' AND ra2.subject_id IN
+                    <foreach collection="orgIds" item="orgId" open="(" separator="," close=")">
+                        #{orgId}
+                    </foreach>
+                )
+                OR (ra2.subject_type = 'GROUP' AND ra2.subject_id IN
+                    <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
+                        #{groupId}
+                    </foreach>
+                )
+            )
+            AND (ra2.effective_time IS NULL OR ra2.effective_time &lt;= NOW())
+            AND (ra2.expire_time IS NULL OR ra2.expire_time &gt;= NOW())
+        )
+    </select>
+    
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT ra.*
+        FROM sys_resource_authorization ra
+        INNER JOIN sys_resource r ON ra.resource_id = r.id
+        WHERE 1=1
+        <if test="resourceId != null">
+            AND ra.resource_id = #{resourceId}
+        </if>
+        <if test="resourceType != null and resourceType != ''">
+            AND r.resource_type = #{resourceType}
+        </if>
+        <if test="subjectType != null and subjectType != ''">
+            AND ra.subject_type = #{subjectType}
+        </if>
+        <if test="subjectId != null">
+            AND ra.subject_id = #{subjectId}
+        </if>
+        <if test="permissionType != null and permissionType != ''">
+            AND ra.permission_type = #{permissionType}
+        </if>
+        <if test="action != null and action != ''">
+            AND ra.action = #{action}
+        </if>
+        ORDER BY ra.create_time DESC
+        <if test="offset != null and pageSize != null">
+            LIMIT #{pageSize} OFFSET #{offset}
+        </if>
+    </select>
+    
+    <select id="countList" resultType="int">
+        SELECT COUNT(1)
+        FROM sys_resource_authorization ra
+        INNER JOIN sys_resource r ON ra.resource_id = r.id
+        WHERE 1=1
+        <if test="resourceId != null">
+            AND ra.resource_id = #{resourceId}
+        </if>
+        <if test="resourceType != null and resourceType != ''">
+            AND r.resource_type = #{resourceType}
+        </if>
+        <if test="subjectType != null and subjectType != ''">
+            AND ra.subject_type = #{subjectType}
+        </if>
+        <if test="subjectId != null">
+            AND ra.subject_id = #{subjectId}
+        </if>
+        <if test="permissionType != null and permissionType != ''">
+            AND ra.permission_type = #{permissionType}
+        </if>
+        <if test="action != null and action != ''">
+            AND ra.action = #{action}
+        </if>
+    </select>
+    
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT * FROM sys_resource_authorization WHERE id = #{id}
+    </select>
+    
+    <update id="update">
+        UPDATE sys_resource_authorization
+        SET resource_id = #{resourceId},
+            subject_type = #{subjectType},
+            subject_id = #{subjectId},
+            permission_type = #{permissionType},
+            action = #{action},
+            effective_time = #{effectiveTime},
+            expire_time = #{expireTime}
+        WHERE id = #{id}
+    </update>
+    
+</mapper>
+

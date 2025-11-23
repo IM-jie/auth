@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.auth.permission.mapper.ResourceMapper">
+    
+    <resultMap id="BaseResultMap" type="com.auth.permission.entity.Resource">
+        <id column="id" property="id"/>
+        <result column="resource_key" property="resourceKey"/>
+        <result column="resource_name" property="resourceName"/>
+        <result column="resource_type" property="resourceType"/>
+        <result column="policy_id" property="policyId"/>
+        <result column="description" property="description"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <association property="policy" javaType="com.auth.permission.entity.Policy">
+            <id column="policy_id" property="id"/>
+            <result column="policy_code" property="policyCode"/>
+            <result column="policy_name" property="policyName"/>
+            <result column="support_access" property="supportAccess"/>
+            <result column="support_visibility" property="supportVisibility"/>
+            <result column="support_data_filter" property="supportDataFilter"/>
+        </association>
+    </resultMap>
+    
+    <select id="selectByKey" resultMap="BaseResultMap">
+        SELECT r.*, p.policy_code, p.policy_name, p.support_access, p.support_visibility, p.support_data_filter
+        FROM sys_resource r
+        LEFT JOIN sys_policy p ON r.policy_id = p.id
+        WHERE r.resource_key = #{resourceKey} AND r.status = 1
+    </select>
+    
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT r.*, p.policy_code, p.policy_name, p.support_access, p.support_visibility, p.support_data_filter
+        FROM sys_resource r
+        LEFT JOIN sys_policy p ON r.policy_id = p.id
+        WHERE r.id = #{id} AND r.status = 1
+    </select>
+    
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT r.*, p.policy_code, p.policy_name, p.support_access, p.support_visibility, p.support_data_filter
+        FROM sys_resource r
+        LEFT JOIN sys_policy p ON r.policy_id = p.id
+        WHERE r.status = 1
+        <if test="keyword != null and keyword != ''">
+            AND (r.resource_name LIKE CONCAT('%', #{keyword}, '%') 
+            OR r.description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="resourceType != null and resourceType != ''">
+            AND r.resource_type = #{resourceType}
+        </if>
+        <if test="policyCode != null and policyCode != ''">
+            AND p.policy_code = #{policyCode}
+        </if>
+        ORDER BY r.create_time DESC
+        <if test="offset != null and pageSize != null">
+            LIMIT #{pageSize} OFFSET #{offset}
+        </if>
+    </select>
+    
+    <select id="countList" resultType="int">
+        SELECT COUNT(1)
+        FROM sys_resource r
+        LEFT JOIN sys_policy p ON r.policy_id = p.id
+        WHERE r.status = 1
+        <if test="keyword != null and keyword != ''">
+            AND (r.resource_name LIKE CONCAT('%', #{keyword}, '%') 
+            OR r.description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="resourceType != null and resourceType != ''">
+            AND r.resource_type = #{resourceType}
+        </if>
+        <if test="policyCode != null and policyCode != ''">
+            AND p.policy_code = #{policyCode}
+        </if>
+    </select>
+    
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_resource 
+        (resource_key, resource_name, resource_type, policy_id, description, status)
+        VALUES 
+        (#{resourceKey}, #{resourceName}, #{resourceType}, #{policyId}, #{description}, #{status})
+    </insert>
+    
+    <update id="update">
+        UPDATE sys_resource
+        SET resource_name = #{resourceName},
+            resource_type = #{resourceType},
+            policy_id = #{policyId},
+            description = #{description},
+            status = #{status}
+        WHERE id = #{id}
+    </update>
+    
+    <update id="deleteById">
+        UPDATE sys_resource
+        SET status = 0
+        WHERE id = #{id}
+    </update>
+    
+</mapper>
+

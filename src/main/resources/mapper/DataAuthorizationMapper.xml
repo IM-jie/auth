@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.auth.permission.mapper.DataAuthorizationMapper">
+    
+    <resultMap id="BaseResultMap" type="com.auth.permission.entity.DataAuthorization">
+        <id column="id" property="id"/>
+        <result column="resource_id" property="resourceId"/>
+        <result column="subject_type" property="subjectType"/>
+        <result column="subject_id" property="subjectId"/>
+        <result column="data_scope_type" property="dataScopeType"/>
+        <result column="data_scope_value" property="dataScopeValue"/>
+        <result column="effective_time" property="effectiveTime"/>
+        <result column="expire_time" property="expireTime"/>
+        <result column="creator_id" property="creatorId"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+    
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_data_authorization 
+        (resource_id, subject_type, subject_id, data_scope_type, data_scope_value,
+         effective_time, expire_time, creator_id)
+        VALUES 
+        (#{resourceId}, #{subjectType}, #{subjectId}, #{dataScopeType}, #{dataScopeValue},
+         #{effectiveTime}, #{expireTime}, #{creatorId})
+    </insert>
+    
+    <delete id="deleteById">
+        DELETE FROM sys_data_authorization WHERE id = #{id}
+    </delete>
+    
+    <delete id="deleteByResourceId">
+        DELETE FROM sys_data_authorization WHERE resource_id = #{resourceId}
+    </delete>
+    
+    <select id="selectByResourceAndSubject" resultMap="BaseResultMap">
+        SELECT * FROM sys_data_authorization
+        WHERE resource_id = #{resourceId}
+        AND subject_type = #{subjectType}
+        AND subject_id = #{subjectId}
+        AND (effective_time IS NULL OR effective_time &lt;= NOW())
+        AND (expire_time IS NULL OR expire_time &gt;= NOW())
+    </select>
+    
+    <select id="selectEffectiveByResource" resultMap="BaseResultMap">
+        SELECT * FROM sys_data_authorization
+        WHERE resource_id = #{resourceId}
+        AND (effective_time IS NULL OR effective_time &lt;= NOW())
+        AND (expire_time IS NULL OR expire_time &gt;= NOW())
+    </select>
+    
+    <select id="selectByUserAndResource" resultMap="BaseResultMap">
+        SELECT * FROM sys_data_authorization
+        WHERE resource_id = #{resourceId}
+        AND (
+            (subject_type = 'USER' AND subject_id = #{userId})
+            OR (subject_type = 'ORG' AND subject_id IN
+                <foreach collection="orgIds" item="orgId" open="(" separator="," close=")">
+                    #{orgId}
+                </foreach>
+            )
+            OR (subject_type = 'GROUP' AND subject_id IN
+                <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
+                    #{groupId}
+                </foreach>
+            )
+        )
+        AND (effective_time IS NULL OR effective_time &lt;= NOW())
+        AND (expire_time IS NULL OR expire_time &gt;= NOW())
+    </select>
+    
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT da.*
+        FROM sys_data_authorization da
+        INNER JOIN sys_resource r ON da.resource_id = r.id
+        WHERE 1=1
+        <if test="resourceId != null">
+            AND da.resource_id = #{resourceId}
+        </if>
+        <if test="resourceType != null and resourceType != ''">
+            AND r.resource_type = #{resourceType}
+        </if>
+        <if test="subjectType != null and subjectType != ''">
+            AND da.subject_type = #{subjectType}
+        </if>
+        <if test="subjectId != null">
+            AND da.subject_id = #{subjectId}
+        </if>
+        ORDER BY da.create_time DESC
+        <if test="offset != null and pageSize != null">
+            LIMIT #{pageSize} OFFSET #{offset}
+        </if>
+    </select>
+    
+    <select id="countList" resultType="int">
+        SELECT COUNT(1)
+        FROM sys_data_authorization da
+        INNER JOIN sys_resource r ON da.resource_id = r.id
+        WHERE 1=1
+        <if test="resourceId != null">
+            AND da.resource_id = #{resourceId}
+        </if>
+        <if test="resourceType != null and resourceType != ''">
+            AND r.resource_type = #{resourceType}
+        </if>
+        <if test="subjectType != null and subjectType != ''">
+            AND da.subject_type = #{subjectType}
+        </if>
+        <if test="subjectId != null">
+            AND da.subject_id = #{subjectId}
+        </if>
+    </select>
+    
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT * FROM sys_data_authorization WHERE id = #{id}
+    </select>
+    
+    <update id="update">
+        UPDATE sys_data_authorization
+        SET resource_id = #{resourceId},
+            subject_type = #{subjectType},
+            subject_id = #{subjectId},
+            data_scope_type = #{dataScopeType},
+            data_scope_value = #{dataScopeValue},
+            effective_time = #{effectiveTime},
+            expire_time = #{expireTime}
+        WHERE id = #{id}
+    </update>
+    
+</mapper>
+
